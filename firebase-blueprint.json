@@ -1,0 +1,133 @@
+{
+  "entities": {
+    "Report": {
+      "title": "Citizen City Report",
+      "description": "A civic issue report in Setif submitted via the AI assistant or seeded as simulated data.",
+      "type": "object",
+      "properties": {
+        "trackingNumber": {
+          "type": "string",
+          "description": "Unique tracking code shown to the citizen (e.g. STF-2026-1001).",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^STF-[0-9A-Z-]+$"
+        },
+        "category": {
+          "type": "string",
+          "description": "Issue category.",
+          "enum": ["pothole", "streetlight", "transport", "water_leak"]
+        },
+        "summary": {
+          "type": "string",
+          "description": "Concise Arabic/Darija summary of the issue.",
+          "minLength": 3,
+          "maxLength": 500
+        },
+        "neighborhood": {
+          "type": "string",
+          "description": "Setif neighborhood or street label.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "lat": {
+          "type": "number",
+          "description": "Latitude in Setif."
+        },
+        "lng": {
+          "type": "number",
+          "description": "Longitude in Setif."
+        },
+        "severity": {
+          "type": "integer",
+          "description": "Severity level from 1 (low) to 5 (critical)."
+        },
+        "reports_count": {
+          "type": "integer",
+          "description": "Number of merged reports for this issue (>= 1)."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Priority score = severity*10 + reports_count*5 + (15 if near school or hospital)."
+        },
+        "nearSchoolOrHospital": {
+          "type": "boolean",
+          "description": "Whether the location is within 250m of a school or hospital."
+        },
+        "nearestFacilityName": {
+          "type": "string",
+          "description": "Name of nearby school or hospital, or empty string.",
+          "maxLength": 150
+        },
+        "status": {
+          "type": "string",
+          "description": "Current resolution status.",
+          "enum": ["جديد", "قيد الإصلاح", "تصلح"]
+        },
+        "hasPhoto": {
+          "type": "boolean",
+          "description": "Whether the citizen attached a photo."
+        },
+        "isSimulated": {
+          "type": "boolean",
+          "description": "Marks preloaded simulated Setif reports."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when report was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when report was last updated."
+        }
+      },
+      "required": [
+        "trackingNumber",
+        "category",
+        "summary",
+        "neighborhood",
+        "lat",
+        "lng",
+        "severity",
+        "reports_count",
+        "score",
+        "nearSchoolOrHospital",
+        "nearestFacilityName",
+        "status",
+        "hasPhoto",
+        "isSimulated",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SeedMeta": {
+      "title": "Seed Metadata",
+      "description": "Tracks one-time simulated dataset seeding state.",
+      "type": "object",
+      "properties": {
+        "seeded": {
+          "type": "boolean"
+        },
+        "version": {
+          "type": "integer"
+        },
+        "seededAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["seeded", "version", "seededAt"]
+    }
+  },
+  "firestore": {
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "Public civic problem reports in Setif stored in Firestore."
+    },
+    "/app_meta/{metaId}": {
+      "schema": { "$ref": "#/entities/SeedMeta" },
+      "description": "One-time simulated data seed sentinel document."
+    }
+  }
+}

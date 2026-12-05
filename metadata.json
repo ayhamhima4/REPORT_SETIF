@@ -1,0 +1,6 @@
+{
+  "name": "بلّغ سطيف",
+  "description": "منصة ذكية للمواطنين في ولاية سطيف للإبلاغ عن مشاكل المدينة ومتابعة إصلاحها عبر المساعد الذكي والخريطة التفاعلية.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

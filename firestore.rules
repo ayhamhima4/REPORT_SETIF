@@ -1,0 +1,163 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function expectedScore(data) {
+      return data.severity * 10 + data.reports_count * 5 + (data.nearSchoolOrHospital ? 15 : 0);
+    }
+
+    function isSeedAvailable() {
+      return !exists(/databases/$(database)/documents/app_meta/seed_v1);
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll([
+        'trackingNumber',
+        'category',
+        'summary',
+        'neighborhood',
+        'lat',
+        'lng',
+        'severity',
+        'reports_count',
+        'score',
+        'nearSchoolOrHospital',
+        'nearestFacilityName',
+        'status',
+        'hasPhoto',
+        'isSimulated',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'trackingNumber',
+        'category',
+        'summary',
+        'neighborhood',
+        'lat',
+        'lng',
+        'severity',
+        'reports_count',
+        'score',
+        'nearSchoolOrHospital',
+        'nearestFacilityName',
+        'status',
+        'hasPhoto',
+        'isSimulated',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.trackingNumber is string
+      && data.trackingNumber.size() >= 4
+      && data.trackingNumber.size() <= 32
+      && data.trackingNumber.matches('^STF-[0-9A-Z-]+$')
+      && data.category in ['pothole', 'streetlight', 'transport', 'water_leak']
+      && data.summary is string
+      && data.summary.size() >= 3
+      && data.summary.size() <= 500
+      && data.neighborhood is string
+      && data.neighborhood.size() >= 2
+      && data.neighborhood.size() <= 120
+      && (data.lat is float || data.lat is int)
+      && data.lat >= 35.8 && data.lat <= 36.5
+      && (data.lng is float || data.lng is int)
+      && data.lng >= 4.8 && data.lng <= 6.0
+      && data.severity is int
+      && data.severity >= 1 && data.severity <= 5
+      && data.reports_count is int
+      && data.reports_count >= 1 && data.reports_count <= 10000
+      && data.score is int
+      && data.score == expectedScore(data)
+      && data.nearSchoolOrHospital is bool
+      && data.nearestFacilityName is string
+      && data.nearestFacilityName.size() <= 150
+      && data.status in ['جديد', 'قيد الإصلاح', 'تصلح']
+      && data.hasPhoto is bool
+      && data.isSimulated is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isStatusUpdateAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && incoming().status in ['جديد', 'قيد الإصلاح', 'تصلح'];
+    }
+
+    function isMergeReportAction() {
+      return existing().status != 'تصلح'
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'reports_count',
+          'severity',
+          'score',
+          'summary',
+          'hasPhoto',
+          'updatedAt'
+        ])
+        && incoming().reports_count == existing().reports_count + 1
+        && incoming().severity >= existing().severity
+        && incoming().severity <= 5;
+    }
+
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId);
+      allow list: if request.query.limit != null
+        && request.query.limit <= 200
+        && resource.data.category in ['pothole', 'streetlight', 'transport', 'water_leak'];
+      allow create: if isValidId(reportId)
+        && isValidReport(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (!incoming().isSimulated && incoming().status == 'جديد' && incoming().reports_count == 1)
+          || (incoming().isSimulated && isSeedAvailable() && incoming().reports_count <= 20)
+        );
+      allow update: if isValidId(reportId)
+        && isValidReport(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().trackingNumber == existing().trackingNumber
+        && incoming().category == existing().category
+        && incoming().lat == existing().lat
+        && incoming().lng == existing().lng
+        && incoming().nearSchoolOrHospital == existing().nearSchoolOrHospital
+        && incoming().nearestFacilityName == existing().nearestFacilityName
+        && incoming().isSimulated == existing().isSimulated
+        && incoming().updatedAt == request.time
+        && (isStatusUpdateAction() || isMergeReportAction());
+      allow delete: if false;
+    }
+
+    match /app_meta/{metaId} {
+      allow get: if isValidId(metaId) && metaId == 'seed_v1';
+      allow list: if false;
+      allow create: if isValidId(metaId)
+        && metaId == 'seed_v1'
+        && incoming().keys().hasAll(['seeded', 'version', 'seededAt'])
+        && incoming().keys().hasOnly(['seeded', 'version', 'seededAt'])
+        && incoming().seeded == true
+        && incoming().version == 1
+        && incoming().seededAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+  }
+}
